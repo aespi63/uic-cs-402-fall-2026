@@ -3,7 +3,7 @@
 
 
 // be sure to change FIRSTNAME and LASTNAME with your own first and last name
-#include "Firstname_Lastname_project5.h"
+#include "Adrian_Espino_project5.h"
 
 using namespace std;
 
@@ -95,7 +95,87 @@ using namespace std;
 
 // Do not modify this function signature
 pair<int, vector<int>> light_post_problem(int n, const vector<Edge>& edges, const vector<int>& costs) {
+     if (n <= 0) return {0, {}};
+
+    const long long INF = 1000000000000000000LL;   // 10^18, far larger than any real total cost
+    // addition that saturates at INF instead of overflowing
+    auto add = [&](long long a, long long b) -> long long {
+        if (a >= INF || b >= INF) return INF;
+        return min(INF, a + b);
+    };
+
+    // adjacency list
+    vector<vector<int>> adj(n);
+    for (const Edge& e : edges) {
+        adj[e.first].push_back(e.second);
+        adj[e.second].push_back(e.first);
+    }
+
+    // root the tree at 0; BFS gives an order where parents come before children
+    vector<int> parent(n, -1), order;
+    vector<bool> seen(n, false);
+    order.reserve(n);
+    order.push_back(0);
+    seen[0] = true;
+    for (size_t i = 0; i < order.size(); ++i) {
+        int v = order[i];
+        for (int u : adj[v]) {
+            if (!seen[u]) { seen[u] = true; parent[u] = v; order.push_back(u); }
+        }
+    }
+
+    // DP states:
+    //   lit[v]      : tower on v
+    //   byChild[v]  : no tower on v, v lit by at least one child
+    //   byParent[v] : no tower on v, v NOT lit by children (parent must light it);
+    //                 every child must still be lit from within its own subtree
+    vector<long long> lit(n), byChild(n), byParent(n);
+    vector<int> forced(n, -1);   // child forced to hold a tower in the byChild state
+
+    for (int i = n - 1; i >= 0; --i) {   // children before parents
+        int v = order[i];
+        long long sumLit = costs[v], sumMin = 0, sumCov = 0, bestDelta = INF;
+
+        for (int c : adj[v]) {
+            if (c == parent[v]) continue;
+            sumLit = add(sumLit, min({lit[c], byChild[c], byParent[c]}));
+
+            long long m = min(lit[c], byChild[c]);
+            sumMin = add(sumMin, m);
+            sumCov = add(sumCov, byChild[c]);
+
+            long long delta = lit[c] - m;   // extra cost to force a tower on c
+            if (delta < bestDelta) { bestDelta = delta; forced[v] = c; }
+        }
+        lit[v] = sumLit;
+        byChild[v] = add(sumMin, bestDelta);   // INF for leaves (no children)
+        byParent[v] = sumCov;
+    }
+
+    // reconstruct: 0 = lit, 1 = byChild, 2 = byParent
+    vector<int> state(n, -1);
+    state[0] = (lit[0] <= byChild[0]) ? 0 : 1;
+    vector<int> chosen;
+
+    for (int v : order) {   // parents before children
+        if (state[v] == 0) chosen.push_back(v);
+        for (int c : adj[v]) {
+            if (c == parent[v]) continue;
+            if (state[v] == 0) {
+                long long b = min({lit[c], byChild[c], byParent[c]});
+                state[c] = (lit[c] == b) ? 0 : (byChild[c] == b ? 1 : 2);
+            } else if (state[v] == 1) {
+                state[c] = (c == forced[v] || lit[c] <= byChild[c]) ? 0 : 1;
+            } else {
+                state[c] = 1;
+            }
+        }
+    }
+
+    sort(chosen.begin(), chosen.end());
+    return { (int)min(lit[0], byChild[0]), chosen };
 }
+
 
 /* Problem 2: Smallest Subset Sum (Dynamic Programming)
  * 
