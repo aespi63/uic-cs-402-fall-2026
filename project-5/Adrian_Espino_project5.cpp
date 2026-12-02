@@ -107,8 +107,8 @@ pair<int, vector<int>> light_post_problem(int n, const vector<Edge>& edges, cons
     // adjacency list
     vector<vector<int>> adj(n);
     for (const Edge& e : edges) {
-        adj[e.first].push_back(e.second);
-        adj[e.second].push_back(e.first);
+        adj[e.u].push_back(e.v);
+        adj[e.v].push_back(e.u);
     }
 
     // root the tree at 0; BFS gives an order where parents come before children
@@ -272,6 +272,39 @@ pair<int, vector<int>> light_post_problem(int n, const vector<Edge>& edges, cons
 
 // Do not modify this function signature
 vector<pair<unsigned int,string>> smallest_subset_sum(unsigned int n, unsigned int t, const vector<pair<unsigned int, string>>& values) {
+    vector<pair<unsigned int, string>> out;
+    const unsigned int INF = n + 1;   // more elements than exist = impossible
+
+    // best[i][j] = fewest elements from values[i..n-1] summing to exactly j
+    vector<vector<unsigned int>> best(n + 1, vector<unsigned int>(t + 1, INF));
+    best[n][0] = 0;
+
+    for (int i = (int)n - 1; i >= 0; --i) {
+        unsigned int a = values[i].first;
+        for (unsigned int j = 0; j <= t; ++j) {
+            unsigned int b = best[i + 1][j];                  // skip element i
+            if (a <= j && best[i + 1][j - a] + 1 < b)         // take element i
+                b = best[i + 1][j - a] + 1;
+            best[i][j] = b;
+        }
+    }
+
+    if (best[0][t] >= INF) return out;   // no subset sums to t
+
+    // Greedy forward walk: take the earliest index that still allows a
+    // minimum-size completion. This gives the lexicographically smallest subset.
+    unsigned int remaining = t;
+    unsigned int need = best[0][t];
+    for (unsigned int i = 0; i < n && need > 0; ++i) {
+        unsigned int a = values[i].first;
+        if (a <= remaining && best[i + 1][remaining - a] == need - 1) {
+            out.push_back(values[i]);
+            remaining -= a;
+            --need;
+        }
+    }
+    return out;
+
 }
 
 /* Tree Optimization (Trees + Dynamic Programming)

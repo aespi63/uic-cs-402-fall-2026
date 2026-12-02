@@ -8,13 +8,16 @@
 
 using namespace std;
 
-using Edge = pair<int,int>; // edge between two nodes u and v is represented as (u,v) or (v,u)
-
 struct TreeNode {
     int id;
     double delay;
     TreeNode* left_child;
     TreeNode* right_child;
+};
+
+struct Edge {
+    int u;
+    int v;
 };
 
 
