@@ -372,6 +372,62 @@ vector<pair<unsigned int,string>> smallest_subset_sum(unsigned int n, unsigned i
  */
 double tree_optimization(int n, TreeNode* root, vector<double>& node_upgrade, unsigned int upgrade_budget) {
     // Your code here!
+    if (root == nullptr) return 0.0;
+
+    const double INF = 1e300;   // larger than any possible latency
+    const size_t B = upgrade_budget;
+
+    // Build an order where every node comes before its children (iterative DFS);
+    // iterating it in reverse processes children before parents.
+    vector<TreeNode*> order, stk{ root };
+    while (!stk.empty()) {
+        TreeNode* v = stk.back(); stk.pop_back();
+        order.push_back(v);
+        if (v->left_child)  stk.push_back(v->left_child);
+        if (v->right_child) stk.push_back(v->right_child);
+    }
+
+    // opt[id][k] = min latency of subtree rooted at node id with at most k upgrades.
+    // Each vector has length min(B, subtree size) + 1; extra budget beyond
+    // that can't help, so OPT for larger k equals the last entry.
+    vector<vector<double>> opt(n);
+    const vector<double> EMPTY{ 0.0 };   // null subtree: latency 0
+
+    for (auto it = order.rbegin(); it != order.rend(); ++it) {
+        TreeNode* v = *it;
+        const vector<double>& L = v->left_child  ? opt[v->left_child->id]  : EMPTY;
+        const vector<double>& R = v->right_child ? opt[v->right_child->id] : EMPTY;
+        size_t lmax = L.size() - 1, rmax = R.size() - 1;
+
+        // C[m] = best way to split m upgrades between the two subtrees
+        size_t cap = min(B, lmax + rmax);
+        vector<double> C(cap + 1, INF);
+        for (size_t m = 0; m <= cap; ++m) {
+            for (size_t a = 0; a <= min(m, lmax); ++a) {
+                size_t b = m - a;
+                if (b > rmax) continue;
+                C[m] = min(C[m], max(L[a], R[b]));
+            }
+        }
+
+        // decide whether to spend one upgrade on v itself
+        size_t sz = min(B, cap + 1);
+        vector<double> f(sz + 1);
+        for (size_t k = 0; k <= sz; ++k) {
+            double noUpgrade = v->delay + C[min(k, cap)];
+            double upgrade   = (k >= 1) ? node_upgrade[v->id] + C[min(k - 1, cap)] : INF;
+            f[k] = min(noUpgrade, upgrade);
+        }
+
+        opt[v->id] = move(f);
+        // free children's tables; they're no longer needed
+        if (v->left_child)  vector<double>().swap(opt[v->left_child->id]);
+        if (v->right_child) vector<double>().swap(opt[v->right_child->id]);
+    }
+
+    const vector<double>& rootOpt = opt[root->id];
+    return rootOpt[min(B, rootOpt.size() - 1)];
+
 }
 
 int main() {
